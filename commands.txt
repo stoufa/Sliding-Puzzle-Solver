@@ -1,0 +1,6 @@
+python3 generate_sliding_puzzle_board.py --size 4
+python3 solve_sliding_puzzle_ida_star_optimized.py data/sliding_puzzle_4x4_20251017_121300.txt
+
+# you can try the solver on the following website:
+# https://15puzzle.netlify.app/
+
