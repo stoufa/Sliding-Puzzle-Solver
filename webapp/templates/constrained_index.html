@@ -1,0 +1,960 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Constrained Piece Solver</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      min-height: 100vh;
+      padding: 20px;
+      color: #e0e0e0;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      background: #0f3460;
+      border-radius: 20px;
+      padding: 30px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+
+    h1 {
+      text-align: center;
+      color: #00d4ff;
+      font-size: 2.5em;
+      margin-bottom: 10px;
+      text-shadow: 0 0 20px rgba(0, 212, 255, 0.3);
+    }
+
+    h1 .emoji {
+      display: inline-block;
+      font-style: normal;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #b0b0b0;
+      margin-bottom: 30px;
+      font-size: 1.1em;
+    }
+
+    .board-input-section {
+      background: #1a1a2e;
+      border-radius: 15px;
+      padding: 20px;
+      margin-bottom: 20px;
+      border: 2px solid #16213e;
+    }
+
+    .board-input-section h2 {
+      color: #00d4ff;
+      margin-bottom: 15px;
+      font-size: 1.3em;
+    }
+
+    textarea {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #16213e;
+      background: #0f3460;
+      color: #e0e0e0;
+      border-radius: 8px;
+      font-family: 'Courier New', monospace;
+      font-size: 14px;
+      resize: vertical;
+      min-height: 120px;
+    }
+
+    textarea:focus {
+      outline: none;
+      border-color: #00d4ff;
+      box-shadow: 0 0 10px rgba(0, 212, 255, 0.3);
+    }
+
+    .input-help {
+      margin-top: 8px;
+      font-size: 0.9em;
+      color: #b0b0b0;
+    }
+
+    .validation-message {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 8px;
+      display: none;
+    }
+
+    .validation-message.valid {
+      background: rgba(40, 167, 69, 0.2);
+      color: #5cb85c;
+      border: 2px solid #5cb85c;
+      display: block;
+    }
+
+    .validation-message.invalid {
+      background: rgba(220, 53, 69, 0.2);
+      color: #f5c6cb;
+      border: 2px solid #dc3545;
+      display: block;
+    }
+
+    .board-size-display {
+      display: inline-block;
+      background: #00d4ff;
+      color: #0f3460;
+      padding: 4px 12px;
+      border-radius: 6px;
+      font-weight: 600;
+      margin-left: 10px;
+    }
+
+    .grid-container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 30px;
+      margin-bottom: 30px;
+    }
+
+    @media (max-width: 900px) {
+      .grid-container { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: #1a1a2e;
+      border-radius: 15px;
+      padding: 20px;
+      border: 2px solid #16213e;
+    }
+
+    .panel h2 {
+      color: #00d4ff;
+      margin-bottom: 15px;
+      font-size: 1.3em;
+    }
+
+    #puzzle-grid {
+      display: grid;
+      gap: 8px;
+      margin: 20px auto;
+      width: fit-content;
+      padding: 15px;
+      background: #0f3460;
+      border-radius: 10px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+    }
+
+    .puzzle-cell {
+      min-width: 60px;
+      min-height: 60px;
+      max-width: 100px;
+      max-height: 100px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: bold;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.3s;
+      border: 3px solid transparent;
+      user-select: none;
+      position: relative;
+    }
+
+    .freeze-toggle {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      font-size: 12px;
+      cursor: pointer;
+      opacity: 0.3;
+      transition: opacity 0.2s;
+      z-index: 10;
+      background: rgba(0, 212, 255, 0.2);
+      border-radius: 4px;
+      padding: 2px 4px;
+      line-height: 1;
+    }
+
+    .freeze-toggle:hover {
+      opacity: 1;
+      transform: scale(1.2);
+    }
+
+    .puzzle-cell.frozen .freeze-toggle {
+      opacity: 1;
+    }
+
+    .puzzle-cell:not(.empty) {
+      background: linear-gradient(135deg, #00d4ff 0%, #0077ff 100%);
+      color: white;
+      box-shadow: 0 4px 6px rgba(0, 212, 255, 0.3);
+    }
+
+    .puzzle-cell:not(.empty):hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 12px rgba(0, 212, 255, 0.6);
+    }
+
+    .puzzle-cell.empty {
+      background: #16213e;
+      color: #6c757d;
+      cursor: default;
+    }
+
+    .puzzle-cell.selected-piece {
+      border-color: #ffc107;
+      animation: pulse 1s infinite;
+    }
+
+    .puzzle-cell.target {
+      border-color: #28a745;
+      background: linear-gradient(135deg, #28a745 0%, #20c997 100%) !important;
+    }
+
+    .puzzle-cell.frozen {
+      opacity: 0.5;
+      cursor: not-allowed;
+      background: linear-gradient(135deg, #495057 0%, #343a40 100%) !important;
+    }
+
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0.7); }
+      50% { box-shadow: 0 0 0 10px rgba(255, 193, 7, 0); }
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .control-group {
+      background: #0f3460;
+      padding: 15px;
+      border-radius: 10px;
+      border: 2px solid #16213e;
+    }
+
+    .control-group label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #e0e0e0;
+    }
+
+    button {
+      background: linear-gradient(135deg, #00d4ff 0%, #0077ff 100%);
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      box-shadow: 0 4px 6px rgba(0, 212, 255, 0.3);
+    }
+
+    button:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 12px rgba(0, 212, 255, 0.5);
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .button-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-secondary {
+      background: linear-gradient(135deg, #495057 0%, #343a40 100%);
+    }
+
+    .btn-success {
+      background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+    }
+
+    .btn-danger {
+      background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+    }
+
+    .status {
+      padding: 15px;
+      border-radius: 10px;
+      margin-top: 15px;
+      font-weight: 500;
+      display: none;
+    }
+
+    .status.info {
+      background: rgba(23, 162, 184, 0.2);
+      color: #5dade2;
+      border: 2px solid #17a2b8;
+      display: block;
+    }
+
+    .status.success {
+      background: rgba(40, 167, 69, 0.2);
+      color: #5cb85c;
+      border: 2px solid #28a745;
+      display: block;
+    }
+
+    .status.error {
+      background: rgba(220, 53, 69, 0.2);
+      color: #f5c6cb;
+      border: 2px solid #dc3545;
+      display: block;
+    }
+
+    .solution-info {
+      background: #1a1a2e;
+      padding: 15px;
+      border-radius: 10px;
+      margin-top: 15px;
+      border: 2px solid #28a745;
+    }
+
+    .solution-info h3 {
+      color: #5cb85c;
+      margin-bottom: 10px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .stat-item {
+      background: #0f3460;
+      padding: 10px;
+      border-radius: 8px;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 1.5em;
+      font-weight: bold;
+      color: #00d4ff;
+    }
+
+    .stat-label {
+      font-size: 0.9em;
+      color: #b0b0b0;
+    }
+
+    .animation-controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-top: 10px;
+    }
+
+    input[type="range"] {
+      flex: 1;
+    }
+
+    .legend {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      margin-top: 15px;
+      padding: 15px;
+      background: #0f3460;
+      border-radius: 10px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .legend-box {
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      border: 2px solid transparent;
+    }
+
+    .spinner {
+      border: 4px solid #f3f3f3;
+      border-top: 4px solid #667eea;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+      margin: 20px auto;
+      display: none;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .solving .spinner { display: block; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1><span class="emoji">🎯</span> Constrained Piece Movement Solver</h1>
+    <p class="subtitle">Move specific pieces to target positions while keeping others frozen</p>
+
+    <!-- Board Input Section -->
+    <div class="board-input-section">
+      <h2>📝 Input Board</h2>
+      <textarea id="board-input" placeholder="Enter board (one row per line, use spaces or tabs between cells, use '.' for empty)&#10;Example:&#10;1 2 3&#10;4 5 6&#10;7 . 8"></textarea>
+      <div class="input-help">
+        💡 Enter your puzzle board above. Use '.' for the empty cell.
+        Supports any rectangular size (e.g., 2×3, 3×3, 3×4, etc.)
+      </div>
+      <div id="validation-message" class="validation-message"></div>
+      <div style="margin-top: 15px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+        <button id="load-board-btn" class="btn-success">✓ Load Board</button>
+        <button id="reset-to-default-btn" class="btn-secondary">↺ Load Default (3×3)</button>
+        <button id="copy-board-btn" class="btn-secondary" title="Copy current board to text area">📋 Copy Current Board</button>
+        <span id="board-size-display" class="board-size-display" style="display: none;"></span>
+      </div>
+    </div>
+
+    <div class="grid-container">
+      <!-- Left Panel: Puzzle -->
+      <div class="panel">
+        <h2>📋 Puzzle Board</h2>
+        <div id="puzzle-grid"></div>
+
+        <div class="legend">
+          <div class="legend-item">
+            <div class="legend-box" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);"></div>
+            <span>Normal</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-box" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-color: #ffc107;"></div>
+            <span>Selected</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-box" style="background: linear-gradient(135deg, #28a745 0%, #20c997 100%);"></div>
+            <span>Target</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-box" style="background: linear-gradient(135deg, #6c757d 0%, #495057 100%); opacity: 0.5;"></div>
+            <span>Frozen</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Panel: Controls -->
+      <div class="panel">
+        <h2>⚙️ Controls</h2>
+
+        <div class="controls">
+          <div class="control-group">
+            <label>1️⃣ Click a piece to select it</label>
+            <p style="color: #b0b0b0; font-size: 0.9em;">Selected piece will be highlighted in yellow</p>
+          </div>
+
+          <div class="control-group">
+            <label>2️⃣ Click target position</label>
+            <p style="color: #b0b0b0; font-size: 0.9em;">Position will turn green</p>
+          </div>
+
+          <div class="control-group">
+            <label>3️⃣ Freeze pieces (optional)</label>
+            <p style="color: #b0b0b0; font-size: 0.9em;">Click the ❄️ icon on any piece to freeze/unfreeze it</p>
+            <div id="frozen-summary" style="margin-top: 8px; padding: 8px; background: #0f3460; border: 2px solid #00d4ff; border-radius: 6px; font-size: 0.9em; display: none; color: #e0e0e0;">
+              <strong style="color: #00d4ff;">Frozen pieces:</strong> <span id="frozen-list">None</span>
+            </div>
+          </div>
+
+          <div class="button-group">
+            <button id="solve-btn" class="btn-success">🚀 Solve</button>
+            <button id="reset-btn" class="btn-secondary">🔄 Reset</button>
+            <button id="clear-btn" class="btn-danger">❌ Clear All</button>
+          </div>
+        </div>
+
+        <div id="status" class="status"></div>
+        <div class="spinner"></div>
+
+        <div id="solution-panel" style="display: none;">
+          <div class="solution-info">
+            <h3>✅ Solution Found!</h3>
+            <div class="stats">
+              <div class="stat-item">
+                <div class="stat-value" id="moves-count">0</div>
+                <div class="stat-label">Moves</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-value" id="states-explored">0</div>
+                <div class="stat-label">States</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-value" id="solve-time">0ms</div>
+                <div class="stat-label">Time</div>
+              </div>
+            </div>
+
+            <div style="margin-top: 20px; margin-bottom: 25px;">
+              <strong>Solution moves:</strong> <span id="moves-display"></span>
+            </div>
+
+            <div class="animation-controls">
+              <button id="play-btn">▶️ Play</button>
+              <button id="pause-btn" disabled>⏸️ Pause</button>
+              <button id="prev-btn">⏮️ Prev</button>
+              <button id="next-btn">⏭️ Next</button>
+              <input type="range" id="step-slider" min="0" max="0" value="0">
+              <span id="step-label">0/0</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // State
+    let boardState = [
+      ['1', '2', '3'],
+      ['4', '5', '6'],
+      ['7', '.', '8']
+    ];
+
+    let selectedPiece = null;
+    let selectedPiecePos = null;
+    let targetPos = null;
+    let frozenPieces = new Set();
+    let solutionStates = [];
+    let currentStep = 0;
+    let animationInterval = null;
+
+    // Initialize
+    initializeBoardInput();
+    renderBoard();
+    updateFrozenSummary();
+
+    function initializeBoardInput() {
+      // Set default board in textarea
+      const defaultBoard = "1 2 3\n4 5 6\n7 . 8";
+      document.getElementById('board-input').value = defaultBoard;
+    }
+
+    function parseBoard(text) {
+      const lines = text.trim().split('\n').filter(line => line.trim());
+      if (lines.length === 0) {
+        return { valid: false, error: 'No board data provided' };
+      }
+
+      const board = [];
+      let width = null;
+      let emptyCount = 0;
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        // Split by tabs or spaces
+        const row = line.split(/[\t\s]+/).filter(cell => cell);
+
+        if (row.length === 0) continue;
+
+        if (width === null) {
+          width = row.length;
+        } else if (row.length !== width) {
+          return { valid: false, error: `Row ${i+1} has ${row.length} cells, expected ${width}` };
+        }
+
+        // Count empty cells
+        for (let cell of row) {
+          if (cell === '.') emptyCount++;
+        }
+
+        board.push(row);
+      }
+
+      // Validation checks
+      if (board.length < 2 || width < 2) {
+        return { valid: false, error: 'Board must be at least 2×2' };
+      }
+
+      if (emptyCount !== 1) {
+        return { valid: false, error: `Board must have exactly 1 empty cell (.), found ${emptyCount}` };
+      }
+
+      // Check for duplicate pieces
+      const pieces = [];
+      for (let row of board) {
+        for (let cell of row) {
+          if (cell !== '.') {
+            if (pieces.includes(cell)) {
+              return { valid: false, error: `Duplicate piece found: ${cell}` };
+            }
+            pieces.push(cell);
+          }
+        }
+      }
+
+      return { valid: true, board: board, rows: board.length, cols: width };
+    }
+
+    function validateAndLoadBoard() {
+      const text = document.getElementById('board-input').value;
+      const result = parseBoard(text);
+      const validationMsg = document.getElementById('validation-message');
+
+      if (!result.valid) {
+        validationMsg.className = 'validation-message invalid';
+        validationMsg.textContent = '❌ ' + result.error;
+        return false;
+      }
+
+      // Success - load board
+      boardState = result.board;
+      selectedPiece = null;
+      selectedPiecePos = null;
+      targetPos = null;
+      frozenPieces.clear();
+      solutionStates = [];
+
+      validationMsg.className = 'validation-message valid';
+      validationMsg.textContent = `✓ Valid board loaded: ${result.rows}×${result.cols}`;
+
+      const sizeDisplay = document.getElementById('board-size-display');
+      sizeDisplay.textContent = `${result.rows}×${result.cols}`;
+      sizeDisplay.style.display = 'inline-block';
+
+      document.getElementById('solution-panel').style.display = 'none';
+      document.getElementById('status').className = 'status';
+
+      renderBoard();
+      updateFrozenSummary();
+
+      return true;
+    }
+
+    function loadDefaultBoard() {
+      const defaultBoard = "1 2 3\n4 5 6\n7 . 8";
+      document.getElementById('board-input').value = defaultBoard;
+      validateAndLoadBoard();
+    }
+
+    function copyCurrentBoard() {
+      // Generate text representation of current board
+      const text = boardState.map(row => row.join(' ')).join('\n');
+      document.getElementById('board-input').value = text;
+      updateStatus('Current board copied to input area', 'success');
+    }
+
+    function updateFrozenSummary() {
+      const summary = document.getElementById('frozen-summary');
+      const list = document.getElementById('frozen-list');
+
+      if (frozenPieces.size === 0) {
+        summary.style.display = 'none';
+      } else {
+        summary.style.display = 'block';
+        const sortedPieces = Array.from(frozenPieces).sort((a, b) => {
+          const aNum = parseInt(a);
+          const bNum = parseInt(b);
+          if (!isNaN(aNum) && !isNaN(bNum)) return aNum - bNum;
+          return a.localeCompare(b);
+        });
+        list.textContent = sortedPieces.join(', ');
+      }
+    }
+
+    function toggleFreeze(piece, event) {
+      if (event) {
+        event.stopPropagation();
+      }
+
+      if (frozenPieces.has(piece)) {
+        frozenPieces.delete(piece);
+        if (selectedPiece === null) {
+          // Can select this piece now
+        }
+      } else {
+        frozenPieces.add(piece);
+        if (selectedPiece === piece) {
+          selectedPiece = null;
+          selectedPiecePos = null;
+        }
+      }
+
+      updateFrozenSummary();
+      renderBoard();
+    }
+
+    function renderBoard() {
+      const grid = document.getElementById('puzzle-grid');
+      const rows = boardState.length;
+      const cols = boardState[0].length;
+
+      // Calculate cell size based on board dimensions
+      const maxCells = Math.max(rows, cols);
+      let cellSize = 70;
+      if (maxCells > 4) cellSize = 60;
+      if (maxCells > 6) cellSize = 50;
+
+      grid.style.gridTemplateColumns = `repeat(${cols}, ${cellSize}px)`;
+      grid.innerHTML = '';
+
+      for (let i = 0; i < rows; i++) {
+        for (let j = 0; j < cols; j++) {
+          const cell = document.createElement('div');
+          cell.className = 'puzzle-cell';
+          cell.style.width = `${cellSize}px`;
+          cell.style.height = `${cellSize}px`;
+          cell.style.fontSize = `${cellSize/3}px`;
+
+          const piece = boardState[i][j];
+
+          if (piece === '.') {
+            cell.classList.add('empty');
+            cell.textContent = '';
+          } else {
+            cell.textContent = piece;
+
+            // Add freeze toggle icon
+            const freezeIcon = document.createElement('span');
+            freezeIcon.className = 'freeze-toggle';
+            freezeIcon.textContent = '❄️';
+            freezeIcon.title = frozenPieces.has(piece) ? 'Click to unfreeze' : 'Click to freeze';
+            freezeIcon.onclick = (e) => toggleFreeze(piece, e);
+            cell.appendChild(freezeIcon);
+
+            // Highlight selected piece
+            if (selectedPiece === piece) {
+              cell.classList.add('selected-piece');
+            }
+
+            // Highlight frozen pieces
+            if (frozenPieces.has(piece)) {
+              cell.classList.add('frozen');
+            }
+
+            // Click handler for piece selection
+            cell.onclick = (e) => {
+              // Don't select if clicking on freeze icon
+              if (e.target.classList.contains('freeze-toggle')) return;
+              selectPiece(piece, i, j);
+            };
+          }
+
+          // Highlight target position
+          if (targetPos && targetPos[0] === i && targetPos[1] === j) {
+            cell.classList.add('target');
+          }
+
+          // Click handler for empty cells (target selection)
+          if (piece === '.' || (selectedPiece && piece !== selectedPiece)) {
+            const originalClick = cell.onclick;
+            cell.onclick = (e) => {
+              if (selectedPiece) {
+                setTarget(i, j);
+              } else if (originalClick) {
+                originalClick(e);
+              }
+            };
+          }
+
+          grid.appendChild(cell);
+        }
+      }
+    }
+
+    function selectPiece(piece, row, col) {
+      if (frozenPieces.has(piece)) return;
+
+      selectedPiece = piece;
+      selectedPiecePos = [row, col];
+      updateStatus(`Selected piece: ${piece}`, 'info');
+      renderBoard();
+    }
+
+    function setTarget(row, col) {
+      targetPos = [row, col];
+      updateStatus(`Target set to position (${row}, ${col})`, 'info');
+      renderBoard();
+    }
+
+    function updateStatus(message, type = 'info') {
+      const status = document.getElementById('status');
+      status.textContent = message;
+      status.className = `status ${type}`;
+    }
+
+    document.getElementById('load-board-btn').onclick = () => {
+      validateAndLoadBoard();
+    };
+
+    document.getElementById('reset-to-default-btn').onclick = () => {
+      loadDefaultBoard();
+    };
+
+    document.getElementById('copy-board-btn').onclick = () => {
+      copyCurrentBoard();
+    };
+
+    document.getElementById('solve-btn').onclick = async () => {
+      if (!selectedPiece) {
+        updateStatus('Please select a piece first!', 'error');
+        return;
+      }
+
+      if (!targetPos) {
+        updateStatus('Please select a target position!', 'error');
+        return;
+      }
+
+      const solveBtn = document.getElementById('solve-btn');
+      solveBtn.disabled = true;
+      document.querySelector('.container').classList.add('solving');
+      updateStatus('Solving...', 'info');
+
+      try {
+        const response = await fetch('/api/solve_constrained', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            board: boardState,
+            target_piece: selectedPiece,
+            target_row: targetPos[0],
+            target_col: targetPos[1],
+            frozen_pieces: Array.from(frozenPieces),
+            max_moves: 100
+          })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          solutionStates = data.states;
+          displaySolution(data);
+        } else {
+          updateStatus(`Failed: ${data.error}`, 'error');
+        }
+      } catch (error) {
+        updateStatus(`Error: ${error.message}`, 'error');
+      } finally {
+        solveBtn.disabled = false;
+        document.querySelector('.container').classList.remove('solving');
+      }
+    };
+
+    function displaySolution(data) {
+      updateStatus(`Solution found in ${data.moves.length} moves!`, 'success');
+
+      document.getElementById('moves-count').textContent = data.moves.length;
+      document.getElementById('states-explored').textContent = data.stats.states_explored;
+      document.getElementById('solve-time').textContent = (data.time * 1000).toFixed(2) + 'ms';
+      document.getElementById('moves-display').textContent = data.moves.join(' ');
+
+      document.getElementById('solution-panel').style.display = 'block';
+
+      const slider = document.getElementById('step-slider');
+      slider.max = solutionStates.length - 1;
+      slider.value = 0;
+
+      currentStep = 0;
+      showStep(0);
+    }
+
+    function showStep(step) {
+      if (step >= 0 && step < solutionStates.length) {
+        boardState = solutionStates[step];
+        currentStep = step;
+        renderBoard();
+        document.getElementById('step-slider').value = step;
+        document.getElementById('step-label').textContent = `${step}/${solutionStates.length - 1}`;
+      }
+    }
+
+    document.getElementById('play-btn').onclick = () => {
+      if (animationInterval) return;
+
+      document.getElementById('play-btn').disabled = true;
+      document.getElementById('pause-btn').disabled = false;
+
+      animationInterval = setInterval(() => {
+        if (currentStep < solutionStates.length - 1) {
+          showStep(currentStep + 1);
+        } else {
+          document.getElementById('pause-btn').click();
+        }
+      }, 500);
+    };
+
+    document.getElementById('pause-btn').onclick = () => {
+      clearInterval(animationInterval);
+      animationInterval = null;
+      document.getElementById('play-btn').disabled = false;
+      document.getElementById('pause-btn').disabled = true;
+    };
+
+    document.getElementById('prev-btn').onclick = () => {
+      showStep(currentStep - 1);
+    };
+
+    document.getElementById('next-btn').onclick = () => {
+      showStep(currentStep + 1);
+    };
+
+    document.getElementById('step-slider').oninput = (e) => {
+      showStep(parseInt(e.target.value));
+    };
+
+    document.getElementById('load-board-btn').onclick = () => {
+      validateAndLoadBoard();
+    };
+
+    document.getElementById('reset-to-default-btn').onclick = () => {
+      loadDefaultBoard();
+    };
+
+    document.getElementById('reset-btn').onclick = () => {
+      selectedPiece = null;
+      selectedPiecePos = null;
+      targetPos = null;
+      document.getElementById('solution-panel').style.display = 'none';
+      document.getElementById('status').className = 'status';
+      if (solutionStates.length > 0) {
+        boardState = solutionStates[0];
+      }
+      renderBoard();
+    };
+
+    document.getElementById('clear-btn').onclick = () => {
+      boardState = [
+        ['1', '2', '3'],
+        ['4', '5', '6'],
+        ['7', '.', '8']
+      ];
+      selectedPiece = null;
+      selectedPiecePos = null;
+      targetPos = null;
+      frozenPieces.clear();
+      solutionStates = [];
+      document.getElementById('solution-panel').style.display = 'none';
+      document.getElementById('status').className = 'status';
+      renderBoard();
+      updateFrozenSummary();
+    };
+  </script>
+</body>
+</html>
+

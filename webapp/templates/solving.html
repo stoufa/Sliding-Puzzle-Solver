@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>⏳ Solving...</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="container">
+    <h1><span class="emoji">⏳</span> <span class="gradient-text">Solving Your Puzzle...</span></h1>
+
+    <!-- Countdown Display -->
+    <div id="countdown-container" style="text-align: center; margin: 20px 0;">
+      <div id="countdown-display" style="font-size: 1.2em; color: #667eea; font-weight: bold;">
+        <span id="countdown-text"></span>
+      </div>
+    </div>
+
+    <!-- Progress Display -->
+    <div id="progress-container" class="active">
+      <h3>🔄 Solving Progress <span class="spinner"></span></h3>
+      <div id="progress-log"></div>
+    </div>
+
+    <p style="text-align: center; margin-top: 20px;">
+      <a href="{{ url_for('index') }}">🔙 Cancel and go back</a>
+    </p>
+  </div>
+
+  <script>
+    const solveId = "{{ solve_id }}";
+    const timeout = {{ timeout }};
+    const hasTimeout = timeout > 0;
+    const progressLog = document.getElementById('progress-log');
+    const countdownText = document.getElementById('countdown-text');
+    const countdownContainer = document.getElementById('countdown-container');
+
+    let eventSource = null;
+    let checkInterval = null;
+    let countdownInterval = null;
+    let startTime = Date.now();
+    let isRedirecting = false;
+    let lastCheckTime = Date.now();
+
+    // Prevent blank screen when tab becomes visible again
+    document.addEventListener('visibilitychange', function() {
+      if (!document.hidden && !isRedirecting) {
+        // Tab became visible again - check if we missed a result
+        const timeSinceLastCheck = Date.now() - lastCheckTime;
+        if (timeSinceLastCheck > 5000) {
+          // Been away for more than 5 seconds, do an immediate check
+          checkSolveResult();
+        }
+      }
+    });
+
+    // Show/hide countdown based on timeout
+    if (hasTimeout) {
+      countdownContainer.style.display = 'block';
+
+      // Update countdown
+      countdownInterval = setInterval(function() {
+        const elapsed = Math.floor((Date.now() - startTime) / 1000);
+        const remaining = timeout - elapsed;
+
+        if (remaining > 0) {
+          const minutes = Math.floor(remaining / 60);
+          const seconds = remaining % 60;
+          countdownText.textContent = `⏱️ Time remaining: ${minutes}:${seconds.toString().padStart(2, '0')}`;
+          countdownText.style.color = remaining <= 10 ? '#f5576c' : '#667eea';
+        } else {
+          countdownText.textContent = '⏰ Timeout reached!';
+          countdownText.style.color = '#f5576c';
+          if (countdownInterval) {
+            clearInterval(countdownInterval);
+          }
+        }
+      }, 1000);
+    } else {
+      countdownContainer.style.display = 'block';
+      countdownText.textContent = '♾️ No timeout - solving until complete...';
+      countdownText.style.color = '#56ab2f';
+    }
+
+    // Connect to SSE for progress updates
+    function connectSSE() {
+      if (eventSource) {
+        eventSource.close();
+      }
+
+      eventSource = new EventSource('/progress/' + solveId);
+
+      eventSource.onmessage = function(event) {
+        const data = JSON.parse(event.data);
+        addLogLine(data.message, data.important);
+      };
+
+      eventSource.onerror = function(e) {
+        console.log('SSE connection error or closed');
+        // Don't try to reconnect if we're redirecting
+        if (!isRedirecting) {
+          // Reconnect after a short delay if still solving
+          setTimeout(function() {
+            if (!isRedirecting) {
+              console.log('Attempting to reconnect SSE...');
+              connectSSE();
+            }
+          }, 2000);
+        }
+      };
+    }
+
+    connectSSE();
+
+    // Poll for completion
+    function checkSolveResult() {
+      lastCheckTime = Date.now();
+
+      fetch('/check_result/' + solveId)
+        .then(response => response.json())
+        .then(data => {
+          if (data.status === 'success') {
+            // Stop polling, SSE, and countdown
+            clearInterval(checkInterval);
+            clearInterval(countdownInterval);
+            eventSource.close();
+            isRedirecting = true;
+
+            // Redirect to solution page with all metadata
+            window.location.href = '/view_solution/' + solveId +
+                                   '?filename=' + encodeURIComponent(data.filename) +
+                                   '&timestamp=' + encodeURIComponent(data.timestamp) +
+                                   '&steps=' + data.steps +
+                                   '&time_taken=' + data.time_taken +
+                                   '&nodes_explored=' + data.nodes_explored;
+          } else if (data.status === 'error') {
+            // Stop polling, SSE, and countdown
+            clearInterval(checkInterval);
+            clearInterval(countdownInterval);
+            eventSource.close();
+            isRedirecting = true;
+
+            // Show error
+            addLogLine('', false);
+            addLogLine('❌ ' + data.message, true);
+            addLogLine('Redirecting back to input...', false);
+
+            setTimeout(function() {
+              window.location.href = '/?error=' + encodeURIComponent(data.message);
+            }, 3000);
+          }
+          // If status is 'solving', keep polling
+        })
+        .catch(error => {
+          console.error('Error checking result:', error);
+        });
+    }
+
+    checkInterval = setInterval(checkSolveResult, 1000); // Check every second
+
+    function addLogLine(message, important = false) {
+      const line = document.createElement('div');
+      line.className = 'log-line' + (important ? ' important' : '');
+      line.textContent = message;
+      progressLog.appendChild(line);
+      progressLog.scrollTop = progressLog.scrollHeight;
+    }
+
+    // Clean up on page unload
+    window.addEventListener('beforeunload', function() {
+      if (eventSource) {
+        eventSource.close();
+      }
+      if (checkInterval) {
+        clearInterval(checkInterval);
+      }
+      if (countdownInterval) {
+        clearInterval(countdownInterval);
+      }
+    });
+
+    // Initial message
+    addLogLine('🔧 Connecting to solver...', true);
+  </script>
+</body>
+</html>
+

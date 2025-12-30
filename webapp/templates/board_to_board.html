@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Board to Board Solver</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      padding: 20px;
+      color: #e0e0e0;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    h2 {
+      color: #00d4ff;
+      margin-bottom: 20px;
+      font-size: 1.8em;
+      text-shadow: 0 0 20px rgba(0, 212, 255, 0.3);
+    }
+
+    .board-inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 30px;
+      margin-bottom: 30px;
+    }
+
+    @media (max-width: 900px) {
+      .board-inputs { grid-template-columns: 1fr; }
+    }
+
+    .input-panel {
+      background: #0f3460;
+      border-radius: 15px;
+      padding: 20px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+    }
+
+    .input-panel h3 {
+      color: #00d4ff;
+      margin-bottom: 15px;
+      font-size: 1.3em;
+    }
+
+    textarea {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #16213e;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      border-radius: 8px;
+      font-family: 'Courier New', monospace;
+      font-size: 14px;
+      resize: vertical;
+      min-height: 120px;
+    }
+
+    textarea:focus {
+      outline: none;
+      border-color: #00d4ff;
+      box-shadow: 0 0 10px rgba(0, 212, 255, 0.3);
+    }
+
+    .help-text {
+      margin-top: 8px;
+      font-size: 0.9em;
+      color: #b0b0b0;
+    }
+
+    .wildcard-hint {
+      background: rgba(255, 193, 7, 0.15);
+      border: 2px solid #ffc107;
+      padding: 10px;
+      border-radius: 8px;
+      margin-top: 10px;
+      font-size: 0.9em;
+      color: #ffd54f;
+    }
+
+    button {
+      background: linear-gradient(135deg, #00d4ff 0%, #0077ff 100%);
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      box-shadow: 0 4px 6px rgba(0, 212, 255, 0.3);
+    }
+
+    button:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 12px rgba(0, 212, 255, 0.5);
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: linear-gradient(135deg, #495057 0%, #343a40 100%);
+    }
+
+    .btn-success {
+      background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+    }
+
+    .button-group {
+      display: flex;
+      gap: 10px;
+      margin-top: 15px;
+      flex-wrap: wrap;
+    }
+
+    .validation-message {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 8px;
+      display: none;
+    }
+
+    .validation-message.valid {
+      background: rgba(40, 167, 69, 0.2);
+      color: #5cb85c;
+      border: 2px solid #5cb85c;
+      display: block;
+    }
+
+    .validation-message.invalid {
+      background: rgba(220, 53, 69, 0.2);
+      color: #f5c6cb;
+      border: 2px solid #dc3545;
+      display: block;
+    }
+
+    #preview-container {
+      background: #0f3460;
+      border-radius: 15px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+      display: none;
+    }
+
+    #preview-container.show {
+      display: block;
+    }
+
+    .board-preview {
+      display: inline-block;
+      margin: 10px 20px;
+      vertical-align: top;
+    }
+
+    .board-preview h4 {
+      color: #00d4ff;
+      margin-bottom: 10px;
+    }
+
+    .preview-grid {
+      display: grid;
+      gap: 4px;
+      width: fit-content;
+      padding: 10px;
+      background: #1a1a2e;
+      border-radius: 8px;
+    }
+
+    .preview-cell {
+      width: 50px;
+      height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: bold;
+      border-radius: 6px;
+      background: linear-gradient(135deg, #00d4ff 0%, #0077ff 100%);
+      color: white;
+    }
+
+    .preview-cell.empty {
+      background: #16213e;
+      color: #6c757d;
+    }
+
+    .preview-cell.wildcard {
+      background: linear-gradient(135deg, #ffc107 0%, #ff9800 100%);
+      color: white;
+    }
+
+    #solution-panel {
+      background: #0f3460;
+      border-radius: 15px;
+      padding: 20px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+      display: none;
+    }
+
+    #solution-panel.show {
+      display: block;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin: 15px 0;
+    }
+
+    .stat-item {
+      background: #1a1a2e;
+      padding: 15px;
+      border-radius: 8px;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 1.8em;
+      font-weight: bold;
+      color: #00d4ff;
+    }
+
+    .stat-label {
+      font-size: 0.9em;
+      color: #b0b0b0;
+    }
+    }
+
+    .animation-controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-top: 15px;
+      flex-wrap: wrap;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .status {
+      padding: 15px;
+      border-radius: 10px;
+      margin-top: 15px;
+      font-weight: 500;
+      display: none;
+    }
+
+    .status.info {
+      background: rgba(23, 162, 184, 0.2);
+      color: #5dade2;
+      border: 2px solid #17a2b8;
+      display: block;
+    }
+
+    .status.success {
+      background: rgba(40, 167, 69, 0.2);
+      color: #5cb85c;
+      border: 2px solid #28a745;
+      display: block;
+    }
+
+    .status.error {
+      background: rgba(220, 53, 69, 0.2);
+      color: #f5c6cb;
+      border: 2px solid #dc3545;
+      display: block;
+    }
+
+    .spinner {
+      border: 4px solid #16213e;
+      border-top: 4px solid #00d4ff;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+      margin: 20px auto;
+      display: none;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .solving .spinner { display: block; }
+
+    .board-display-grid {
+      display: grid;
+      gap: 6px;
+      width: fit-content;
+      margin: 20px auto;
+      padding: 15px;
+      background: #1a1a2e;
+      border-radius: 10px;
+    }
+
+    .board-display-cell {
+      width: 60px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: bold;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #00d4ff 0%, #0077ff 100%);
+      color: white;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    }
+
+    .board-display-cell.empty {
+      background: #16213e;
+      color: #6c757d;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>🎲 Board to Board Solver</h2>
+    <p class="help-text" style="margin-bottom: 20px;">
+      Solve from any start board to any target board. Use * in target board as wildcard (don't care)
+    </p>
+
+    <div class="board-inputs">
+      <!-- Start Board Input -->
+      <div class="input-panel">
+        <h3>📍 Start Board</h3>
+        <textarea id="start-board-input" placeholder="Enter start board (one row per line)&#10;Example:&#10;1 2 3&#10;4 5 6&#10;7 8 ."></textarea>
+        <div class="help-text">
+          💡 Use '.' for the empty cell. All standard rules apply.
+        </div>
+        <div id="start-validation" class="validation-message"></div>
+      </div>
+
+      <!-- Target Board Input -->
+      <div class="input-panel">
+        <h3>🎯 Target Board</h3>
+        <textarea id="target-board-input" placeholder="Enter target board (one row per line)&#10;Example:&#10;1 2 3&#10;4 * *&#10;* * *"></textarea>
+        <div class="wildcard-hint">
+          ⭐ <strong>Wildcards:</strong> Use * for cells you don't care about. Omit '.' if you don't care where the empty cell is.
+        </div>
+        <div class="help-text">
+          💡 Must have same dimensions as start board. Empty cell (.) is optional - omit it to make empty position a wildcard.
+        </div>
+        <div id="target-validation" class="validation-message"></div>
+      </div>
+    </div>
+
+    <div class="button-group">
+      <button id="load-boards-btn" class="btn-success">✓ Load Boards</button>
+      <button id="reset-default-btn" class="btn-secondary">↺ Load Example</button>
+      <button id="solve-btn" class="btn-success" disabled>🚀 Solve</button>
+    </div>
+
+    <div id="status" class="status"></div>
+    <div class="spinner"></div>
+
+    <!-- Board Preview -->
+    <div id="preview-container">
+      <h3 style="color: #667eea; margin-bottom: 15px;">Board Preview</h3>
+      <div class="board-preview">
+        <h4>Start</h4>
+        <div id="start-preview" class="preview-grid"></div>
+      </div>
+      <div class="board-preview">
+        <h4>→</h4>
+      </div>
+      <div class="board-preview">
+        <h4>Target</h4>
+        <div id="target-preview" class="preview-grid"></div>
+      </div>
+    </div>
+
+    <!-- Solution Display -->
+    <div id="solution-panel">
+      <h3 style="color: #28a745; margin-bottom: 15px;">✅ Solution Found!</h3>
+
+      <div class="stats">
+        <div class="stat-item">
+          <div class="stat-value" id="moves-count">0</div>
+          <div class="stat-label">Moves</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value" id="states-explored">0</div>
+          <div class="stat-label">States Explored</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value" id="solve-time">0ms</div>
+          <div class="stat-label">Time</div>
+        </div>
+      </div>
+
+      <div style="margin-top: 20px; margin-bottom: 25px;">
+        <strong>Solution moves:</strong> <span id="moves-display"></span>
+      </div>
+
+      <div class="animation-controls">
+        <button id="play-btn">▶️ Play</button>
+        <button id="pause-btn" disabled>⏸️ Pause</button>
+        <button id="prev-btn">⏮️ Prev</button>
+        <button id="next-btn">⏭️ Next</button>
+        <input type="range" id="step-slider" min="0" max="0" value="0">
+        <span id="step-label">0/0</span>
+        <button id="copy-current-board-btn" class="btn-secondary" style="margin-left: 10px;">📋 Copy Current Board</button>
+      </div>
+
+      <div id="current-board-display"></div>
+    </div>
+  </div>
+
+  <script>
+    let startBoard = null;
+    let targetBoard = null;
+    let solutionStates = [];
+    let currentStep = 0;
+    let animationInterval = null;
+
+    // Initialize with example
+    loadExample();
+
+    function loadExample() {
+      document.getElementById('start-board-input').value = "1 2 3\n4 5 6\n7 . 8";
+      document.getElementById('target-board-input').value = "1 2 3\n4 5 *\n* * *";
+    }
+
+    function parseBoard(text) {
+      const lines = text.trim().split('\n').filter(line => line.trim());
+      if (lines.length === 0) {
+        return { valid: false, error: 'No board data provided' };
+      }
+
+      const board = [];
+      let width = null;
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        const row = line.split(/[\t\s]+/).filter(cell => cell);
+
+        if (row.length === 0) continue;
+
+        if (width === null) {
+          width = row.length;
+        } else if (row.length !== width) {
+          return { valid: false, error: `Row ${i+1} has ${row.length} cells, expected ${width}` };
+        }
+
+        board.push(row);
+      }
+
+      if (board.length < 2 || width < 2) {
+        return { valid: false, error: 'Board must be at least 2×2' };
+      }
+
+      return { valid: true, board: board, rows: board.length, cols: width };
+    }
+
+    function validateStartBoard(board) {
+      // Check for exactly one empty cell
+      let emptyCount = 0;
+      const pieces = [];
+
+      for (let row of board) {
+        for (let cell of row) {
+          if (cell === '.') {
+            emptyCount++;
+          } else if (cell !== '*') {
+            if (pieces.includes(cell)) {
+              return { valid: false, error: `Duplicate piece: ${cell}` };
+            }
+            pieces.push(cell);
+          }
+        }
+      }
+
+      if (emptyCount !== 1) {
+        return { valid: false, error: `Must have exactly 1 empty cell, found ${emptyCount}` };
+      }
+
+      return { valid: true };
+    }
+
+    function validateTargetBoard(board, startBoard) {
+      // Target can have wildcards and may not have empty cell (meaning we don't care where it is)
+      let emptyCount = 0;
+      let wildcardCount = 0;
+
+      for (let row of board) {
+        for (let cell of row) {
+          if (cell === '.') emptyCount++;
+          if (cell === '*') wildcardCount++;
+        }
+      }
+
+      // Empty cell is optional in target (0 or 1 allowed)
+      if (emptyCount > 1) {
+        return { valid: false, error: `Target can have at most 1 empty cell, found ${emptyCount}` };
+      }
+
+      const totalCells = board.length * board[0].length;
+      if (wildcardCount === totalCells) {
+        return { valid: false, error: 'Target must have at least one non-wildcard cell' };
+      }
+
+      // If no empty cell, wildcards must account for it
+      if (emptyCount === 0 && wildcardCount === 0) {
+        return { valid: false, error: 'Target with no empty cell must have at least one wildcard' };
+      }
+
+      return { valid: true, wildcardCount: wildcardCount, emptyCount: emptyCount };
+    }
+
+    function renderPreview(board, containerId) {
+      const container = document.getElementById(containerId);
+      const rows = board.length;
+      const cols = board[0].length;
+
+      container.style.gridTemplateColumns = `repeat(${cols}, 50px)`;
+      container.innerHTML = '';
+
+      for (let i = 0; i < rows; i++) {
+        for (let j = 0; j < cols; j++) {
+          const cell = document.createElement('div');
+          cell.className = 'preview-cell';
+          const value = board[i][j];
+
+          if (value === '.') {
+            cell.classList.add('empty');
+            cell.textContent = '';
+          } else if (value === '*') {
+            cell.classList.add('wildcard');
+            cell.textContent = '*';
+          } else {
+            cell.textContent = value;
+          }
+
+          container.appendChild(cell);
+        }
+      }
+    }
+
+    function renderCurrentBoard(board) {
+      const container = document.getElementById('current-board-display');
+      const rows = board.length;
+      const cols = board[0].length;
+
+      const grid = document.createElement('div');
+      grid.className = 'board-display-grid';
+      grid.style.gridTemplateColumns = `repeat(${cols}, 60px)`;
+
+      for (let i = 0; i < rows; i++) {
+        for (let j = 0; j < cols; j++) {
+          const cell = document.createElement('div');
+          cell.className = 'board-display-cell';
+          const value = board[i][j];
+
+          if (value === '.') {
+            cell.classList.add('empty');
+            cell.textContent = '';
+          } else {
+            cell.textContent = value;
+          }
+
+          grid.appendChild(cell);
+        }
+      }
+
+      container.innerHTML = '';
+      container.appendChild(grid);
+    }
+
+    function updateStatus(message, type = 'info') {
+      const status = document.getElementById('status');
+      status.textContent = message;
+      status.className = `status ${type}`;
+    }
+
+    document.getElementById('load-boards-btn').onclick = () => {
+      const startText = document.getElementById('start-board-input').value;
+      const targetText = document.getElementById('target-board-input').value;
+
+      // Parse start board
+      const startResult = parseBoard(startText);
+      const startMsg = document.getElementById('start-validation');
+
+      if (!startResult.valid) {
+        startMsg.className = 'validation-message invalid';
+        startMsg.textContent = '❌ ' + startResult.error;
+        return;
+      }
+
+      const startValidation = validateStartBoard(startResult.board);
+      if (!startValidation.valid) {
+        startMsg.className = 'validation-message invalid';
+        startMsg.textContent = '❌ ' + startValidation.error;
+        return;
+      }
+
+      startMsg.className = 'validation-message valid';
+      startMsg.textContent = `✓ Valid start board: ${startResult.rows}×${startResult.cols}`;
+
+      // Parse target board
+      const targetResult = parseBoard(targetText);
+      const targetMsg = document.getElementById('target-validation');
+
+      if (!targetResult.valid) {
+        targetMsg.className = 'validation-message invalid';
+        targetMsg.textContent = '❌ ' + targetResult.error;
+        return;
+      }
+
+      // Check dimensions match
+      if (startResult.rows !== targetResult.rows || startResult.cols !== targetResult.cols) {
+        targetMsg.className = 'validation-message invalid';
+        targetMsg.textContent = `❌ Dimensions don't match (start: ${startResult.rows}×${startResult.cols}, target: ${targetResult.rows}×${targetResult.cols})`;
+        return;
+      }
+
+      const targetValidation = validateTargetBoard(targetResult.board, startResult.board);
+      if (!targetValidation.valid) {
+        targetMsg.className = 'validation-message invalid';
+        targetMsg.textContent = '❌ ' + targetValidation.error;
+        return;
+      }
+
+      targetMsg.className = 'validation-message valid';
+      targetMsg.textContent = `✓ Valid target board (${targetValidation.wildcardCount} wildcards)`;
+
+      // Success - load boards
+      startBoard = startResult.board;
+      targetBoard = targetResult.board;
+
+      // Show preview
+      renderPreview(startBoard, 'start-preview');
+      renderPreview(targetBoard, 'target-preview');
+      document.getElementById('preview-container').classList.add('show');
+
+      // Enable solve button
+      document.getElementById('solve-btn').disabled = false;
+
+      updateStatus('Boards loaded successfully! Click Solve to find solution.', 'success');
+    };
+
+    document.getElementById('reset-default-btn').onclick = () => {
+      loadExample();
+    };
+
+    document.getElementById('solve-btn').onclick = async () => {
+      if (!startBoard || !targetBoard) {
+        updateStatus('Please load boards first!', 'error');
+        return;
+      }
+
+      document.body.classList.add('solving');
+      document.getElementById('solve-btn').disabled = true;
+      updateStatus('Solving...', 'info');
+
+      try {
+        const response = await fetch('/api/solve_board_to_board', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            start_board: startBoard,
+            target_board: targetBoard,
+            max_moves: 100
+          })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          solutionStates = data.states;
+          displaySolution(data);
+        } else {
+          updateStatus(`Failed: ${data.error}`, 'error');
+        }
+      } catch (error) {
+        updateStatus(`Error: ${error.message}`, 'error');
+      } finally {
+        document.body.classList.remove('solving');
+        document.getElementById('solve-btn').disabled = false;
+      }
+    };
+
+    function displaySolution(data) {
+      updateStatus(`Solution found in ${data.moves.length} moves!`, 'success');
+
+      document.getElementById('moves-count').textContent = data.moves.length;
+      document.getElementById('states-explored').textContent = data.stats.states_explored;
+      document.getElementById('solve-time').textContent = (data.time * 1000).toFixed(2) + 'ms';
+      document.getElementById('moves-display').textContent = data.moves.join(' ');
+
+      document.getElementById('solution-panel').classList.add('show');
+
+      const slider = document.getElementById('step-slider');
+      slider.max = solutionStates.length - 1;
+      slider.value = 0;
+
+      currentStep = 0;
+      showStep(0);
+    }
+
+    function showStep(step) {
+      if (step >= 0 && step < solutionStates.length) {
+        currentStep = step;
+        renderCurrentBoard(solutionStates[step]);
+        document.getElementById('step-slider').value = step;
+        document.getElementById('step-label').textContent = `${step}/${solutionStates.length - 1}`;
+      }
+    }
+
+    document.getElementById('play-btn').onclick = () => {
+      if (animationInterval) return;
+
+      document.getElementById('play-btn').disabled = true;
+      document.getElementById('pause-btn').disabled = false;
+
+      animationInterval = setInterval(() => {
+        if (currentStep < solutionStates.length - 1) {
+          showStep(currentStep + 1);
+        } else {
+          document.getElementById('pause-btn').click();
+        }
+      }, 500);
+    };
+
+    document.getElementById('pause-btn').onclick = () => {
+      clearInterval(animationInterval);
+      animationInterval = null;
+      document.getElementById('play-btn').disabled = false;
+      document.getElementById('pause-btn').disabled = true;
+    };
+
+    document.getElementById('prev-btn').onclick = () => {
+      showStep(currentStep - 1);
+    };
+
+    document.getElementById('next-btn').onclick = () => {
+      showStep(currentStep + 1);
+    };
+
+    document.getElementById('step-slider').oninput = (e) => {
+      showStep(parseInt(e.target.value));
+    };
+
+    document.getElementById('copy-current-board-btn').onclick = () => {
+      if (solutionStates.length > 0 && currentStep >= 0 && currentStep < solutionStates.length) {
+        const currentBoard = solutionStates[currentStep];
+        const boardText = currentBoard.map(row => row.join(' ')).join('\n');
+        document.getElementById('start-board-input').value = boardText;
+
+        // Show success message
+        const statusEl = document.getElementById('status');
+        statusEl.textContent = `Current board (step ${currentStep}) copied to start board input!`;
+        statusEl.className = 'status success';
+
+        // Scroll to top
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+  </script>
+</body>
+</html>
+

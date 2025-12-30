@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>✅ Solution Found!</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="container">
+    <h1><span class="emoji">✅</span> <span class="gradient-text">Solution Found!</span></h1>
+
+    <div class="success-message">
+      🎉 Puzzle solved successfully!
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="stats">
+      <div class="stat-card">
+        <h3>📊 Total Moves</h3>
+        <div class="value">{{ steps - 1 }}</div>
+      </div>
+      <div class="stat-card">
+        <h3>⏱️ Time Taken</h3>
+        <div class="value">
+          {% if time_taken < 1 %}
+            {{ "%.3f"|format(time_taken) }}s
+          {% elif time_taken < 60 %}
+            {{ "%.2f"|format(time_taken) }}s
+          {% else %}
+            {{ "%d:%02d"|format(time_taken|int // 60, time_taken|int % 60) }}
+          {% endif %}
+        </div>
+      </div>
+      <div class="stat-card">
+        <h3>🔢 Nodes Explored</h3>
+        <div class="value">{{ "{:,}".format(nodes_explored) }}</div>
+      </div>
+      <div class="stat-card">
+        <h3>💾 Solution File</h3>
+        <div class="value" style="font-size: 1em; margin-top: 10px;">
+          <a href="{{ url_for('download', filename=filename) }}" style="color: white;">📥 Download</a>
+        </div>
+      </div>
+    </div>
+
+    <div id="viewer">
+      <div class="controls">
+        <button id="first">⏮️ First</button>
+        <button id="prev">⬅️ Prev</button>
+        <button id="playPause">▶️ Play</button>
+        <button id="next">➡️ Next</button>
+        <button id="last">⏭️ Last</button>
+      </div>
+
+      <div class="controls" style="margin-top: 10px;">
+        <span style="font-size: 1.2em; font-weight: bold; color: #667eea;">
+          Step <span id="index">0</span> / {{ steps - 1 }}
+        </span>
+      </div>
+
+      <div class="autoplay-controls">
+        <label for="speed-control">⚡ Animation Speed:</label>
+        <select id="speed-control">
+          <option value="2000">Slow (2s)</option>
+          <option value="1000" selected>Normal (1s)</option>
+          <option value="500">Fast (0.5s)</option>
+          <option value="250">Very Fast (0.25s)</option>
+        </select>
+      </div>
+
+      <div id="board">
+        <!-- board will be rendered by JavaScript -->
+      </div>
+
+    </div>
+
+    <p style="text-align: center; margin-top: 30px;">
+      <a href="{{ url_for('index') }}">🔙 Back to input</a>
+    </p>
+  </div>
+
+  <script>
+    const boards = {{ boards | tojson }};
+    const steps = boards.length;
+    let idx = 0;
+    let isPlaying = false;
+    let playInterval = null;
+    let animationSpeed = 1000;
+
+    function renderBoard(idx) {
+      const board = boards[idx];
+      const boardDiv = document.getElementById('board');
+      boardDiv.innerHTML = '';
+      const table = document.createElement('table');
+      table.className = 'board-table';
+      for (const row of board) {
+        const tr = document.createElement('tr');
+        for (const cell of row) {
+          const td = document.createElement('td');
+          td.textContent = cell;
+          td.className = (cell === '.') ? 'empty' : '';
+          tr.appendChild(td);
+        }
+        table.appendChild(tr);
+      }
+      boardDiv.appendChild(table);
+      document.getElementById('index').textContent = idx;
+
+      // Update button states
+      document.getElementById('prev').disabled = idx === 0;
+      document.getElementById('first').disabled = idx === 0;
+      document.getElementById('next').disabled = idx === steps - 1;
+      document.getElementById('last').disabled = idx === steps - 1;
+    }
+
+    function startPlay() {
+      if (isPlaying) return;
+      isPlaying = true;
+      document.getElementById('playPause').textContent = '⏸️ Pause';
+
+      playInterval = setInterval(() => {
+        if (idx < steps - 1) {
+          idx += 1;
+          renderBoard(idx);
+        } else {
+          stopPlay();
+        }
+      }, animationSpeed);
+    }
+
+    function stopPlay() {
+      isPlaying = false;
+      document.getElementById('playPause').textContent = '▶️ Play';
+      if (playInterval) {
+        clearInterval(playInterval);
+        playInterval = null;
+      }
+    }
+
+    document.getElementById('first').addEventListener('click', () => {
+      stopPlay();
+      idx = 0;
+      renderBoard(idx);
+    });
+
+    document.getElementById('prev').addEventListener('click', () => {
+      stopPlay();
+      if (idx > 0) {
+        idx -= 1;
+        renderBoard(idx);
+      }
+    });
+
+    document.getElementById('playPause').addEventListener('click', () => {
+      if (isPlaying) {
+        stopPlay();
+      } else {
+        startPlay();
+      }
+    });
+
+    document.getElementById('next').addEventListener('click', () => {
+      stopPlay();
+      if (idx < steps - 1) {
+        idx += 1;
+        renderBoard(idx);
+      }
+    });
+
+    document.getElementById('last').addEventListener('click', () => {
+      stopPlay();
+      idx = steps - 1;
+      renderBoard(idx);
+    });
+
+    document.getElementById('speed-control').addEventListener('change', (e) => {
+      animationSpeed = parseInt(e.target.value);
+      if (isPlaying) {
+        stopPlay();
+        startPlay();
+      }
+    });
+
+    // Keyboard navigation
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' && idx > 0) {
+        stopPlay();
+        idx -= 1;
+        renderBoard(idx);
+      } else if (e.key === 'ArrowRight' && idx < steps - 1) {
+        stopPlay();
+        idx += 1;
+        renderBoard(idx);
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        if (isPlaying) {
+          stopPlay();
+        } else {
+          startPlay();
+        }
+      }
+    });
+
+    // initial render
+    renderBoard(idx);
+  </script>
+</body>
+</html>
+

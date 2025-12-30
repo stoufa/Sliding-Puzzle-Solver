@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>✨ Sliding Puzzle Solver</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="container">
+    <h1><span class="emoji">✨</span> <span class="gradient-text">Sliding Puzzle Solver</span></h1>
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        <ul class="messages">
+        {% for msg in messages %}
+          <li>{{ msg }}</li>
+        {% endfor %}
+        </ul>
+      {% endif %}
+    {% endwith %}
+
+    <!-- Error messages from URL -->
+    <ul class="messages" id="url-messages" style="display: none;"></ul>
+
+    <form action="{{ url_for('solve') }}" method="post" enctype="multipart/form-data">
+      <div class="field">
+        <label for="boardtext">🎮 Paste board (rows on separate lines; use '\t' or spaces between cells; use '.' for empty):</label>
+        <textarea id="boardtext" name="boardtext" rows="8" placeholder="1 2 3&#10;4 5 6&#10;7 8 ."></textarea>
+      </div>
+
+      <div class="field">
+        <label for="file">📁 Or upload a board file (same format):</label>
+        <input type="file" id="file" name="file" accept=".txt,text/plain" />
+      </div>
+
+      <div class="field-inline">
+        <label for="timeout">⏱️ Timeout (seconds):</label>
+        <input type="number" id="timeout" name="timeout" min="5" value="60" />
+      </div>
+
+      <div class="field-inline">
+        <label for="no-timeout">
+          <input type="checkbox" id="no-timeout" name="no_timeout" value="1" />
+          No timeout (unlimited)
+        </label>
+      </div>
+
+      <div class="actions">
+        <button type="submit" id="solveBtn">🚀 Solve Puzzle</button>
+      </div>
+    </form>
+
+    <hr />
+    <h2>📋 Example</h2>
+    <pre>1	2	3
+4	5	6
+7	8	.</pre>
+
+    <p>💡 <strong>Tip:</strong> Use the included generator <code>generate_sliding_puzzle_board.py</code> to create files under the <code>data/</code> folder and upload them here.</p>
+  </div>
+
+  <script>
+    // Check for error in URL params
+    const urlParams = new URLSearchParams(window.location.search);
+    const error = urlParams.get('error');
+
+    if (error) {
+      const msgList = document.getElementById('url-messages');
+      msgList.style.display = 'block';
+      const li = document.createElement('li');
+      li.textContent = decodeURIComponent(error);
+      msgList.appendChild(li);
+
+      // Clear URL params
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
+    // Handle no-timeout checkbox
+    const timeoutInput = document.getElementById('timeout');
+    const noTimeoutCheckbox = document.getElementById('no-timeout');
+
+    noTimeoutCheckbox.addEventListener('change', function() {
+      if (this.checked) {
+        timeoutInput.disabled = true;
+        timeoutInput.style.opacity = '0.5';
+      } else {
+        timeoutInput.disabled = false;
+        timeoutInput.style.opacity = '1';
+      }
+    });
+  </script>
+</body>
+</html>
+
