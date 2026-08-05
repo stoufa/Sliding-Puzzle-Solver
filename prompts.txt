@@ -1,0 +1,5 @@
+--------------------------------------------------
+>>> 2026-08-04 <<<
+--------------------------------------------------
+read the files and especially the scripts of this project to understand its goal and how to use the scripts and webapp then generate a fun-to-read emoji-filled README.md file to present the project in its dedicated github repo
+
